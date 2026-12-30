@@ -96,14 +96,7 @@ static void JTAddGestureRecognitionEvent(id self, SEL _cmd, id recognizer, long 
             JTLog(@"gesture capture hook sb unavailable");
         }
         Class uiClass = NSClassFromString(@"__UISystemGestureManager") ?: NSClassFromString(@"_UISystemGestureManager");
-        SEL uiSelector = NSSelectorFromString(@"addGestureRecognizer:recognitionEvent:");
-        if (uiClass && [uiClass instancesRespondToSelector:uiSelector]) {
-            Method method = class_getInstanceMethod(uiClass, uiSelector);
-            JTOrigAddGestureRecognitionEvent = method_setImplementation(method, (IMP)JTAddGestureRecognitionEvent);
-            JTLog(@"gesture capture hook ui ok");
-        } else {
-            JTLog(@"gesture capture hook ui unavailable");
-        }
+        JTLog(@"gesture ui manager class %s", uiClass ? "present" : "absent");
     });
 }
 
