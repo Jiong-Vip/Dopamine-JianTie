@@ -6,7 +6,7 @@ INSTALL_TARGET_PROCESSES = SpringBoard
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME := JianTie
-JianTie_FILES := Tweak.m JianTieLogger.m JianTieStore.m JianTiePanel.m JianTieGestureBridge.m
+JianTie_FILES := Tweak.m JianTieLogger.m JianTieStore.m JianTiePanel.m JianTieGestureBridge.m JianTiePasteHook.m
 JianTie_CFLAGS := -fobjc-arc -Wno-deprecated-declarations
 JianTie_FRAMEWORKS := UIKit Foundation CoreGraphics
 JianTie_PLIST := JianTie.plist

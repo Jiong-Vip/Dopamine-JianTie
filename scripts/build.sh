@@ -17,7 +17,7 @@ common=(-isysroot "$sdk" -miphoneos-version-min=16.0 -arch arm64 -Os -fobjc-arc 
 xcrun --sdk iphoneos clang "${common[@]}" -arch arm64e -dynamiclib \
     -install_name /var/jb/Library/MobileSubstrate/DynamicLibraries/JianTie.dylib \
     Tweak/Tweak.m Tweak/JianTieLogger.m Tweak/JianTieStore.m Tweak/JianTiePanel.m \
-    Tweak/JianTieGestureBridge.m -o build/JianTie.dylib
+    Tweak/JianTieGestureBridge.m Tweak/JianTiePasteHook.m -o build/JianTie.dylib
 xcrun --sdk iphoneos clang "${common[@]}" -arch arm64e -dynamiclib \
     -install_name /var/jb/Library/ControlCenter/Bundles/JianTieCC.bundle/JianTieCC \
     -Wl,-undefined,dynamic_lookup \

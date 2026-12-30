@@ -8,6 +8,7 @@
 #import "JianTieStore.h"
 #import "JianTiePanel.h"
 #import "JianTieGestureBridge.h"
+#import "JianTiePasteHook.h"
 
 static NSString * const JTDarwinToggleName = @"com.jiong.jiantie.toggle";
 
@@ -31,6 +32,7 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         JTLog(@"JianTie startup");
+        JTInstallPastePromptHook();
         self.lastChangeCount = UIPasteboard.generalPasteboard.changeCount;
         [[JTClipboardStore sharedStore] entries];
         dispatch_queue_t queue = dispatch_queue_create("com.jiong.jiantie.clipboard", DISPATCH_QUEUE_SERIAL);
@@ -65,8 +67,18 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
         return;
     }
     self.lastChangeCount = changeCount;
+    if (JTIsSelfPasteboardWrite(changeCount)) {
+        JTLog(@"clipboard skip self-write change=%ld", (long)changeCount);
+        return;
+    }
+    if (!pasteboard.hasStrings) {
+        JTLog(@"clipboard skip no-string change=%ld", (long)changeCount);
+        return;
+    }
     JTLog(@"clipboard change=%ld reading", (long)changeCount);
+    JTBeginPasteRead();
     NSString *string = pasteboard.string;
+    JTEndPasteRead();
     JTLog(@"clipboard read done len=%lu", (unsigned long)string.length);
     if (string.length == 0 || [string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length == 0) {
         JTLog(@"clipboard skip empty change=%ld", (long)changeCount);

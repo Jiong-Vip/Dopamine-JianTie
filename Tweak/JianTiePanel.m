@@ -1,6 +1,7 @@
 #import "JianTiePanel.h"
 #import "JianTieStore.h"
 #import "JianTieLogger.h"
+#import "JianTiePasteHook.h"
 
 @interface JTPanelViewController : UIViewController <UITableViewDataSource, UITableViewDelegate>
 - (void)reloadData;
@@ -13,6 +14,9 @@
 @property(nonatomic, strong) UIButton *clearButton;
 @property(nonatomic, strong) UIButton *closeButton;
 @property(nonatomic, strong) UIButton *logButton;
+@property(nonatomic, assign) NSInteger suppressSelectionRow;
+@property(nonatomic, strong) NSDate *suppressSelectionUntil;
+- (void)copyEntryAtIndex:(NSUInteger)index autoPaste:(BOOL)autoPaste;
 @end
 
 @interface JTPanelController ()
@@ -209,6 +213,12 @@
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.numberOfLines = 0;
     self.tableView.backgroundView = self.emptyLabel;
+
+    self.suppressSelectionRow = -1;
+    UILongPressGestureRecognizer *longPress =
+        [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(entryLongPressed:)];
+    longPress.minimumPressDuration = 0.5;
+    [self.tableView addGestureRecognizer:longPress];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -259,6 +269,7 @@
     NSString *logText = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
     if (logText.length > 0) {
         UIPasteboard.generalPasteboard.string = logText;
+        JTNoteSelfPasteboardWrite(UIPasteboard.generalPasteboard.changeCount);
         JTLog(@"diagnostic log copied len=%lu", (unsigned long)logText.length);
         [self.owner close];
     } else {
@@ -304,18 +315,57 @@
     return [NSString stringWithFormat:@"%lu 天前", (unsigned long)(seconds / 86400.0)];
 }
 
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+- (void)copyEntryAtIndex:(NSUInteger)index autoPaste:(BOOL)autoPaste {
     NSArray<JTClipboardEntry *> *entries = JTClipboardStore.sharedStore.entries;
-    if (indexPath.row >= entries.count) {
+    if (index >= entries.count) {
         return;
     }
-    UIPasteboard.generalPasteboard.string = entries[indexPath.row].text;
+    NSString *entryText = entries[index].text;
+    // Move the chosen entry to the top ourselves; the poller skips
+    // reading back our own pasteboard write.
+    [JTClipboardStore.sharedStore recordText:entryText];
+    UIPasteboard.generalPasteboard.string = entryText;
+    JTNoteSelfPasteboardWrite(UIPasteboard.generalPasteboard.changeCount);
     [self.owner close];
     UIImpactFeedbackGenerator *feedback = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     [feedback prepare];
     [feedback impactOccurred];
-    JTLog(@"entry copied len=%lu", (unsigned long)entries[indexPath.row].text.length);
+    JTLog(@"entry copied len=%lu auto=%d", (unsigned long)entryText.length, autoPaste ? 1 : 0);
+    if (autoPaste) {
+        // Give focus a moment to return to the frontmost app's text
+        // field before sending Cmd+V. If nothing is focused the
+        // keystroke is a no-op and manual paste still works.
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            JTSendPasteKeystroke();
+        });
+    }
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (self.suppressSelectionRow == indexPath.row &&
+        self.suppressSelectionUntil &&
+        [self.suppressSelectionUntil timeIntervalSinceNow] > 0) {
+        self.suppressSelectionRow = -1;
+        self.suppressSelectionUntil = nil;
+        return;
+    }
+    [self copyEntryAtIndex:(NSUInteger)indexPath.row autoPaste:YES];
+}
+
+// Long press = copy only, no auto-input (escape hatch).
+- (void)entryLongPressed:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) {
+        return;
+    }
+    CGPoint point = [recognizer locationInView:self.tableView];
+    NSIndexPath *indexPath = [self.tableView indexPathForRowAtPoint:point];
+    if (!indexPath) {
+        return;
+    }
+    self.suppressSelectionRow = indexPath.row;
+    self.suppressSelectionUntil = [NSDate dateWithTimeIntervalSinceNow:1.0];
+    [self copyEntryAtIndex:(NSUInteger)indexPath.row autoPaste:NO];
 }
 
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
