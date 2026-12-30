@@ -178,7 +178,7 @@
     self.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
     self.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.titleLabel.minimumScaleFactor = 0.75;
-    self.titleLabel.text = @"粘贴板 V 0.2.6 By Jiong";
+    self.titleLabel.text = @"粘贴板 V 0.2.7 By Jiong";
     [self.sheet addSubview:self.titleLabel];
 
     self.closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -292,14 +292,21 @@
         return cell;
     }
     JTClipboardEntry *entry = entries[indexPath.row];
-    cell.textLabel.text = [entry.text stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
-    cell.imageView.image = entry.pinned
-        ? [UIImage systemImageNamed:@"pin.fill"]
-        : nil;
+    if (entry.isPrivate) {
+        cell.textLabel.text = @">>> 已开启 私密保护 By Jiong <<<";
+        cell.imageView.image = [UIImage systemImageNamed:@"lock.fill"];
+        cell.imageView.tintColor = UIColor.systemPurpleColor;
+    } else {
+        cell.textLabel.text = [entry.text stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+        cell.imageView.image = entry.pinned
+            ? [UIImage systemImageNamed:@"pin.fill"]
+            : nil;
+        cell.imageView.tintColor = UIColor.systemOrangeColor;
+    }
     return cell;
 }
 
-// Swipe left: pin/unpin + delete. Pinned entries survive clear-all.
+// Swipe left: private + pin/unpin + delete. Pinned entries survive clear-all.
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
     trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
     NSArray<JTClipboardEntry *> *entries = JTClipboardStore.sharedStore.entries;
@@ -307,6 +314,7 @@
         return nil;
     }
     BOOL pinned = entries[indexPath.row].pinned;
+    BOOL isPrivate = entries[indexPath.row].isPrivate;
     __weak typeof(self) weakSelf = self;
     UIContextualAction *pinAction = [UIContextualAction
         contextualActionWithStyle:UIContextualActionStyleNormal
@@ -328,8 +336,19 @@
             [weakSelf reloadData];
             completion(YES);
         }];
+    UIContextualAction *privateAction = [UIContextualAction
+        contextualActionWithStyle:UIContextualActionStyleNormal
+        title:isPrivate ? @"取消私密" : @"私密"
+        handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+            (void)action; (void)sourceView;
+            [JTClipboardStore.sharedStore togglePrivateAtIndex:(NSUInteger)indexPath.row];
+            [weakSelf reloadData];
+            completion(YES);
+        }];
+    privateAction.backgroundColor = UIColor.systemPurpleColor;
+    privateAction.image = [UIImage systemImageNamed:isPrivate ? @"lock.open.fill" : @"lock.fill"];
     UISwipeActionsConfiguration *config =
-        [UISwipeActionsConfiguration configurationWithActions:@[deleteAction, pinAction]];
+        [UISwipeActionsConfiguration configurationWithActions:@[deleteAction, pinAction, privateAction]];
     config.performsFirstActionWithFullSwipe = NO;
     return config;
 }

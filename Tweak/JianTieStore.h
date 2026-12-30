@@ -6,7 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *text;
 @property(nonatomic, strong) NSDate *date;
 @property(nonatomic, assign) BOOL pinned;
-- (instancetype)initWithText:(NSString *)text date:(NSDate *)date pinned:(BOOL)pinned;
+// Display mask only: the real text is unchanged and stays usable.
+@property(nonatomic, assign) BOOL isPrivate;
+- (instancetype)initWithText:(NSString *)text date:(NSDate *)date pinned:(BOOL)pinned isPrivate:(BOOL)isPrivate;
 @end
 
 @interface JTClipboardStore : NSObject
@@ -18,6 +20,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)removeEntryAtIndex:(NSUInteger)index;
 // Returns the new pinned state, or NO if the index was invalid.
 - (BOOL)togglePinnedAtIndex:(NSUInteger)index;
+// Returns the new private state, or NO if the index was invalid.
+- (BOOL)togglePrivateAtIndex:(NSUInteger)index;
 // Removes every unpinned entry; pinned entries survive.
 - (void)clear;
 @end

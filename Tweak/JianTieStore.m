@@ -8,12 +8,13 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
 
 @implementation JTClipboardEntry
 
-- (instancetype)initWithText:(NSString *)text date:(NSDate *)date pinned:(BOOL)pinned {
+- (instancetype)initWithText:(NSString *)text date:(NSDate *)date pinned:(BOOL)pinned isPrivate:(BOOL)isPrivate {
     self = [super init];
     if (self) {
         _text = [text copy];
         _date = date;
         _pinned = pinned;
+        _isPrivate = isPrivate;
     }
     return self;
 }
@@ -124,8 +125,10 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
             id text = item[@"text"];
             id timestamp = item[@"ts"];
             id pin = item[@"pin"];
+            id priv = item[@"priv"];
             if (![text isKindOfClass:[NSString class]] || ![timestamp isKindOfClass:[NSNumber class]] ||
-                (pin && ![pin isKindOfClass:[NSNumber class]])) {
+                (pin && ![pin isKindOfClass:[NSNumber class]]) ||
+                (priv && ![priv isKindOfClass:[NSNumber class]])) {
                 valid = NO;
                 break;
             }
@@ -147,7 +150,8 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     for (NSDictionary *item in (NSArray *)object) {
         NSDate *date = [NSDate dateWithTimeIntervalSince1970:[item[@"ts"] doubleValue]];
         BOOL pinned = [item[@"pin"] boolValue];
-        [self.mutableEntries addObject:[[JTClipboardEntry alloc] initWithText:item[@"text"] date:date pinned:pinned]];
+        BOOL isPrivate = [item[@"priv"] boolValue];
+        [self.mutableEntries addObject:[[JTClipboardEntry alloc] initWithText:item[@"text"] date:date pinned:pinned isPrivate:isPrivate]];
     }
     [self sortEntries];
     [self trimToLimit];
@@ -182,12 +186,14 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
         }
     }
     BOOL wasPinned = NO;
+    BOOL wasPrivate = NO;
     if (duplicateIndex != NSNotFound) {
-        // Re-copying a pinned entry keeps it pinned.
+        // Re-copying a pinned/private entry keeps both states.
         wasPinned = self.mutableEntries[duplicateIndex].pinned;
+        wasPrivate = self.mutableEntries[duplicateIndex].isPrivate;
         [self.mutableEntries removeObjectAtIndex:duplicateIndex];
     }
-    [self.mutableEntries insertObject:[[JTClipboardEntry alloc] initWithText:storedText date:[NSDate date] pinned:wasPinned] atIndex:0];
+    [self.mutableEntries insertObject:[[JTClipboardEntry alloc] initWithText:storedText date:[NSDate date] pinned:wasPinned isPrivate:wasPrivate] atIndex:0];
     [self sortEntries];
     [self trimToLimit];
     JTLog(truncated ? @"record event len=%lu truncated=1" : @"record event len=%lu truncated=0", (unsigned long)text.length);
@@ -219,6 +225,19 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     }
 }
 
+- (BOOL)togglePrivateAtIndex:(NSUInteger)index {
+    @synchronized (self) {
+        if (index >= self.mutableEntries.count) {
+            return NO;
+        }
+        JTClipboardEntry *entry = self.mutableEntries[index];
+        entry.isPrivate = !entry.isPrivate;
+        JTLog(@"private event private=%d", entry.isPrivate ? 1 : 0);
+        [self save];
+        return entry.isPrivate;
+    }
+}
+
 - (void)clear {
     @synchronized (self) {
         [self clearLocked];
@@ -240,7 +259,7 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
 - (void)save {
     NSMutableArray *array = [NSMutableArray arrayWithCapacity:self.mutableEntries.count];
     for (JTClipboardEntry *entry in self.mutableEntries) {
-        [array addObject:@{ @"text": entry.text, @"ts": @([entry.date timeIntervalSince1970]), @"pin": @(entry.pinned) }];
+        [array addObject:@{ @"text": entry.text, @"ts": @([entry.date timeIntervalSince1970]), @"pin": @(entry.pinned), @"priv": @(entry.isPrivate) }];
     }
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:array options:0 error:&error];
