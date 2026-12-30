@@ -70,18 +70,6 @@ static void JTAddGestureRecognitionEvent(id self, SEL _cmd, id recognizer, long 
     SEL selector = @selector(addGestureRecognizer:);
     if (![manager respondsToSelector:selector]) {
         JTLog(@"gesture manager no addGestureRecognizer source=%s class=%s", source.UTF8String, NSStringFromClass([manager class]).UTF8String);
-        SEL eventSelector = NSSelectorFromString(@"addGestureRecognizer:recognitionEvent:");
-        if ([manager respondsToSelector:eventSelector]) {
-            @try {
-                self.recognizer = [self makeRecognizer];
-                ((void (*)(id, SEL, id, long long))[manager methodForSelector:eventSelector])(manager, eventSelector, self.recognizer, 0);
-                self.installed = YES;
-                JTLog(@"gesture bridge installed via recognitionEvent source=%s", source.UTF8String);
-            } @catch (NSException *exception) {
-                self.recognizer = nil;
-                JTLog(@"gesture recognitionEvent install failed");
-            }
-        }
         return;
     }
     @try {
