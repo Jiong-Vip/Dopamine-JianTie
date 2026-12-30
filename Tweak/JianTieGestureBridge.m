@@ -70,6 +70,25 @@ static void JTAddGestureRecognitionEvent(id self, SEL _cmd, id recognizer, long 
     SEL selector = @selector(addGestureRecognizer:);
     if (![manager respondsToSelector:selector]) {
         JTLog(@"gesture manager no addGestureRecognizer source=%s class=%s", source.UTF8String, NSStringFromClass([manager class]).UTF8String);
+        static dispatch_once_t introspectOnce;
+        dispatch_once(&introspectOnce, ^{
+            Class cls = [manager class];
+            while (cls && cls != [NSObject class]) {
+                unsigned int count = 0;
+                Method *methods = class_copyMethodList(cls, &count);
+                for (unsigned int i = 0; i < count; i++) {
+                    NSString *name = NSStringFromSelector(method_getName(methods[i]));
+                    if ([name localizedCaseInsensitiveContainsString:@"gesture"] ||
+                        [name localizedCaseInsensitiveContainsString:@"recognizer"]) {
+                        JTLog(@"gesture method class=%s sel=%s types=%s",
+                              NSStringFromClass(cls).UTF8String, name.UTF8String,
+                              method_getTypeEncoding(methods[i]));
+                    }
+                }
+                free(methods);
+                cls = class_getSuperclass(cls);
+            }
+        });
         return;
     }
     @try {
