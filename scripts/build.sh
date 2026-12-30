@@ -20,7 +20,7 @@ xcrun --sdk iphoneos clang "${common[@]}" -arch arm64e -dynamiclib \
     Tweak/JianTieGestureBridge.m -o build/JianTie.dylib
 xcrun --sdk iphoneos clang "${common[@]}" -arch arm64e -dynamiclib \
     -install_name /var/jb/Library/ControlCenter/Bundles/JianTieCC.bundle/JianTieCC \
-    -F"$sdk/System/Library/PrivateFrameworks" -framework ControlCenterUIKit \
+    "$sdk/System/Library/PrivateFrameworks/ControlCenterUIKit.framework/ControlCenterUIKit.tbd" \
     CC/JianTieCC.m -o build/JianTieCC
 ldid -S build/JianTie.dylib
 ldid -S build/JianTieCC
