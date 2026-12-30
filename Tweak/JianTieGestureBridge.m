@@ -28,7 +28,6 @@
 @property(nonatomic, weak) id capturedManager;
 @property(nonatomic, strong) id capturedIdentity;
 @property(nonatomic, assign) BOOL keyboardNotificationVisible;
-@property(nonatomic, strong) NSDate *lastKeyboardStateLog;
 - (void)captureManager:(id)manager identity:(id)identity source:(NSString *)source;
 - (void)tryInstallWithSource:(NSString *)source;
 - (void)tryFallbackInstall;
@@ -256,51 +255,12 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
     self.keyboardNotificationVisible = NO;
 }
 
-// V0.2.1 device log: recognizer registered and receiving touches,
-// every swipe met the motion conditions, but the window-frame
-// heuristic always reported kb=0 with the keyboard up. Detection is
-// now notification flag OR window heuristic, the window state is
-// logged (throttled) for diagnosis, and a strict fast swipe from
-// deep in the keyboard zone fires even if detection still misses.
+// Keyboard visibility comes from UIKeyboard notifications, which
+// device logs proved accurate in SpringBoard (kb=1 exactly while the
+// keyboard is up). The hosted keyboard window reports hidden=1 at
+// all times, so window-frame heuristics are not used.
 - (BOOL)keyboardVisible {
-    if (self.keyboardNotificationVisible) {
-        return YES;
-    }
-    CGFloat screenHeight = UIScreen.mainScreen.bounds.size.height;
-    for (UIWindow *window in UIApplication.sharedApplication.windows) {
-        NSString *className = NSStringFromClass(window.class);
-        if (![className containsString:@"Keyboard"]) {
-            continue;
-        }
-        CGRect frame = window.frame;
-        if (!window.hidden && window.alpha > 0.01 &&
-            frame.size.height > 50.0 &&
-            frame.origin.y < screenHeight - 50.0 &&
-            frame.origin.y + frame.size.height > screenHeight - 50.0) {
-            return YES;
-        }
-    }
-    return NO;
-}
-
-- (void)logKeyboardWindowStates {
-    if (self.lastKeyboardStateLog &&
-        -self.lastKeyboardStateLog.timeIntervalSinceNow < 2.0) {
-        return;
-    }
-    self.lastKeyboardStateLog = [NSDate date];
-    for (UIWindow *window in UIApplication.sharedApplication.windows) {
-        NSString *className = NSStringFromClass(window.class);
-        if (![className containsString:@"Keyboard"] &&
-            ![className containsString:@"TextEffects"]) {
-            continue;
-        }
-        CGRect frame = window.frame;
-        JTLog(@"kb window class=%s hidden=%d alpha=%.2f y=%.0f h=%.0f subviews=%lu",
-              className.UTF8String, window.hidden ? 1 : 0, window.alpha,
-              frame.origin.y, frame.size.height,
-              (unsigned long)window.subviews.count);
-    }
+    return self.keyboardNotificationVisible;
 }
 
 - (void)handlePan:(UIPanGestureRecognizer *)recognizer {
@@ -314,7 +274,6 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
         if (self.startPoint.y > height * 0.55) {
             JTLog(@"gesture began y=%.0f kb=%d", self.startPoint.y,
                   self.keyboardVisibleAtStart ? 1 : 0);
-            [self logKeyboardWindowStates];
         }
         return;
     }

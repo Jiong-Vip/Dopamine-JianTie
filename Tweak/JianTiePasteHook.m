@@ -26,13 +26,14 @@ void JTEndPasteRead(void) {
 }
 
 void JTNoteSelfPasteboardWrite(NSInteger changeCount) {
-    if (changeCount > JTSelfWriteChangeCount) {
-        JTSelfWriteChangeCount = changeCount;
-    }
+    JTSelfWriteChangeCount = changeCount;
 }
 
 BOOL JTIsSelfPasteboardWrite(NSInteger changeCount) {
-    return JTSelfWriteChangeCount >= 0 && changeCount <= JTSelfWriteChangeCount;
+    // Exact match only: changeCount can reset (observed change=0 in
+    // device logs), and a <= test would then swallow real copies
+    // until the counter climbs past the stale value.
+    return JTSelfWriteChangeCount >= 0 && changeCount == JTSelfWriteChangeCount;
 }
 
 static IMP JTOrigActivateAlertItem = NULL;

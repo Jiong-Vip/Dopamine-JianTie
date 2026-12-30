@@ -51,18 +51,24 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     return self;
 }
 
+// The poller records on a background queue while the panel reads and
+// mutates on the main queue; every public entry point takes the lock.
 - (NSArray<JTClipboardEntry *> *)entries {
-    return [self.mutableEntries copy];
+    @synchronized (self) {
+        return [self.mutableEntries copy];
+    }
 }
 
 - (NSUInteger)pinnedCount {
-    NSUInteger count = 0;
-    for (JTClipboardEntry *entry in self.mutableEntries) {
-        if (entry.pinned) {
-            count++;
+    @synchronized (self) {
+        NSUInteger count = 0;
+        for (JTClipboardEntry *entry in self.mutableEntries) {
+            if (entry.pinned) {
+                count++;
+            }
         }
+        return count;
     }
-    return count;
 }
 
 // Pinned first; newest first inside each group. Stable for equal dates.
@@ -151,6 +157,12 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     if (![text isKindOfClass:[NSString class]]) {
         return;
     }
+    @synchronized (self) {
+        [self recordTextLocked:text];
+    }
+}
+
+- (void)recordTextLocked:(NSString *)text {
     NSString *storedText = text;
     BOOL truncated = NO;
     if (storedText.length > JTMaximumTextLength) {
@@ -183,27 +195,37 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
 }
 
 - (void)removeEntryAtIndex:(NSUInteger)index {
-    if (index >= self.mutableEntries.count) {
-        return;
+    @synchronized (self) {
+        if (index >= self.mutableEntries.count) {
+            return;
+        }
+        [self.mutableEntries removeObjectAtIndex:index];
+        JTLog(@"delete event");
+        [self save];
     }
-    [self.mutableEntries removeObjectAtIndex:index];
-    JTLog(@"delete event");
-    [self save];
 }
 
 - (BOOL)togglePinnedAtIndex:(NSUInteger)index {
-    if (index >= self.mutableEntries.count) {
-        return NO;
+    @synchronized (self) {
+        if (index >= self.mutableEntries.count) {
+            return NO;
+        }
+        JTClipboardEntry *entry = self.mutableEntries[index];
+        entry.pinned = !entry.pinned;
+        [self sortEntries];
+        JTLog(@"pin event pinned=%d", entry.pinned ? 1 : 0);
+        [self save];
+        return entry.pinned;
     }
-    JTClipboardEntry *entry = self.mutableEntries[index];
-    entry.pinned = !entry.pinned;
-    [self sortEntries];
-    JTLog(@"pin event pinned=%d", entry.pinned ? 1 : 0);
-    [self save];
-    return entry.pinned;
 }
 
 - (void)clear {
+    @synchronized (self) {
+        [self clearLocked];
+    }
+}
+
+- (void)clearLocked {
     NSMutableArray<JTClipboardEntry *> *kept = [NSMutableArray array];
     for (JTClipboardEntry *entry in self.mutableEntries) {
         if (entry.pinned) {

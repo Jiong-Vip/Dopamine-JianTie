@@ -15,6 +15,7 @@ static NSString * const JTDarwinToggleName = @"com.jiong.jiantie.toggle";
 @interface JianTieApplication : NSObject
 @property(nonatomic, strong) dispatch_source_t pollSource;
 @property(nonatomic, assign) NSInteger lastChangeCount;
++ (instancetype)sharedApplication;
 - (void)start;
 @end
 
@@ -28,6 +29,15 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
 
 @implementation JianTieApplication
 
++ (instancetype)sharedApplication {
+    static JianTieApplication *application;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        application = [[self alloc] init];
+    });
+    return application;
+}
+
 - (void)start {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
@@ -39,7 +49,7 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
         dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
         dispatch_source_set_timer(source, dispatch_time(DISPATCH_TIME_NOW, 0), 700 * NSEC_PER_MSEC, 100 * NSEC_PER_MSEC);
         dispatch_source_set_event_handler(source, ^{
-            [self checkPasteboard:nil];
+            [self checkPasteboard];
         });
         dispatch_resume(source);
         self.pollSource = source;
@@ -60,7 +70,7 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
     });
 }
 
-- (void)checkPasteboard:(NSTimer *)timer {
+- (void)checkPasteboard {
     UIPasteboard *pasteboard = UIPasteboard.generalPasteboard;
     NSInteger changeCount = pasteboard.changeCount;
     if (changeCount == self.lastChangeCount) {
@@ -100,6 +110,6 @@ __attribute__((constructor)) static void JianTieInitialize(void) {
         close(fd);
     }
     dispatch_async(dispatch_get_main_queue(), ^{
-        [[JianTieApplication new] start];
+        [[JianTieApplication sharedApplication] start];
     });
 }

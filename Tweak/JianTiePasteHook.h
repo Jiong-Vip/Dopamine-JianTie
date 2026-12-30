@@ -10,7 +10,7 @@ void JTBeginPasteRead(void);
 void JTEndPasteRead(void);
 
 // Remember the changeCount produced by JianTie's own pasteboard writes
-// (entry tap, diagnostic log) so the poller skips reading them back.
+// (entry tap) so the poller skips reading them back.
 void JTNoteSelfPasteboardWrite(NSInteger changeCount);
 BOOL JTIsSelfPasteboardWrite(NSInteger changeCount);
 

@@ -1,4 +1,5 @@
 #import "JianTieLogger.h"
+#import <os/lock.h>
 
 static NSString * const JTDirectory = @"/var/mobile/Library/JianTie";
 static NSString * const JTLogFile = @"/var/mobile/Library/JianTie/debug.log";
@@ -25,6 +26,9 @@ static void JTEnsureDirectory(void) {
 }
 
 void JTLog(NSString *format, ...) {
+    // Called from the poll queue, main queue and hook contexts.
+    static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    os_unfair_lock_lock(&lock);
     @autoreleasepool {
         JTEnsureDirectory();
         va_list args;
@@ -58,4 +62,5 @@ void JTLog(NSString *format, ...) {
             }
         }
     }
+    os_unfair_lock_unlock(&lock);
 }

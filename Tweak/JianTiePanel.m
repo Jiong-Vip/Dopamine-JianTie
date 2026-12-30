@@ -178,6 +178,7 @@
     self.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
     self.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.titleLabel.minimumScaleFactor = 0.75;
+    self.titleLabel.text = @"粘贴板 V 0.2.6 By Jiong";
     [self.sheet addSubview:self.titleLabel];
 
     self.closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -242,7 +243,6 @@
 - (void)reloadData {
     NSUInteger count = JTClipboardStore.sharedStore.entries.count;
     NSUInteger pinned = JTClipboardStore.sharedStore.pinnedCount;
-    self.titleLabel.text = @"粘贴板 V 0.2.5 By Jiong";
     self.emptyLabel.hidden = count != 0;
     self.clearButton.enabled = count > pinned;
     [self.tableView reloadData];
@@ -285,7 +285,13 @@
         cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
         cell.imageView.tintColor = UIColor.systemOrangeColor;
     }
-    JTClipboardEntry *entry = JTClipboardStore.sharedStore.entries[indexPath.row];
+    NSArray<JTClipboardEntry *> *entries = JTClipboardStore.sharedStore.entries;
+    if (indexPath.row >= (NSInteger)entries.count) {
+        cell.textLabel.text = nil;
+        cell.imageView.image = nil;
+        return cell;
+    }
+    JTClipboardEntry *entry = entries[indexPath.row];
     cell.textLabel.text = [entry.text stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
     cell.imageView.image = entry.pinned
         ? [UIImage systemImageNamed:@"pin.fill"]
