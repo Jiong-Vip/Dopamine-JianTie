@@ -8,11 +8,12 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
 
 @implementation JTClipboardEntry
 
-- (instancetype)initWithText:(NSString *)text date:(NSDate *)date {
+- (instancetype)initWithText:(NSString *)text date:(NSDate *)date pinned:(BOOL)pinned {
     self = [super init];
     if (self) {
         _text = [text copy];
         _date = date;
+        _pinned = pinned;
     }
     return self;
 }
@@ -22,6 +23,8 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
 @interface JTClipboardStore ()
 @property(nonatomic, strong) NSMutableArray<JTClipboardEntry *> *mutableEntries;
 - (void)save;
+- (void)sortEntries;
+- (void)trimToLimit;
 @end
 
 @implementation JTClipboardStore
@@ -52,6 +55,44 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     return [self.mutableEntries copy];
 }
 
+- (NSUInteger)pinnedCount {
+    NSUInteger count = 0;
+    for (JTClipboardEntry *entry in self.mutableEntries) {
+        if (entry.pinned) {
+            count++;
+        }
+    }
+    return count;
+}
+
+// Pinned first; newest first inside each group. Stable for equal dates.
+- (void)sortEntries {
+    [self.mutableEntries sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(JTClipboardEntry *a, JTClipboardEntry *b) {
+        if (a.pinned != b.pinned) {
+            return a.pinned ? NSOrderedAscending : NSOrderedDescending;
+        }
+        return [b.date compare:a.date];
+    }];
+}
+
+// Cap total entries, evicting oldest unpinned first. Pinned entries
+// are never evicted; if everything is pinned the cap is exceeded.
+- (void)trimToLimit {
+    while (self.mutableEntries.count > JTMaximumEntries) {
+        NSInteger victim = -1;
+        for (NSInteger i = (NSInteger)self.mutableEntries.count - 1; i >= 0; i--) {
+            if (!self.mutableEntries[(NSUInteger)i].pinned) {
+                victim = i;
+                break;
+            }
+        }
+        if (victim < 0) {
+            break;
+        }
+        [self.mutableEntries removeObjectAtIndex:(NSUInteger)victim];
+    }
+}
+
 - (void)load {
     NSFileManager *fm = [NSFileManager defaultManager];
     [fm createDirectoryAtPath:JTDataDirectory()
@@ -76,7 +117,9 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
             }
             id text = item[@"text"];
             id timestamp = item[@"ts"];
-            if (![text isKindOfClass:[NSString class]] || ![timestamp isKindOfClass:[NSNumber class]]) {
+            id pin = item[@"pin"];
+            if (![text isKindOfClass:[NSString class]] || ![timestamp isKindOfClass:[NSNumber class]] ||
+                (pin && ![pin isKindOfClass:[NSNumber class]])) {
                 valid = NO;
                 break;
             }
@@ -96,12 +139,12 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     }
 
     for (NSDictionary *item in (NSArray *)object) {
-        if (self.mutableEntries.count >= JTMaximumEntries) {
-            break;
-        }
         NSDate *date = [NSDate dateWithTimeIntervalSince1970:[item[@"ts"] doubleValue]];
-        [self.mutableEntries addObject:[[JTClipboardEntry alloc] initWithText:item[@"text"] date:date]];
+        BOOL pinned = [item[@"pin"] boolValue];
+        [self.mutableEntries addObject:[[JTClipboardEntry alloc] initWithText:item[@"text"] date:date pinned:pinned]];
     }
+    [self sortEntries];
+    [self trimToLimit];
 }
 
 - (void)recordText:(NSString *)text {
@@ -126,13 +169,15 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
             break;
         }
     }
+    BOOL wasPinned = NO;
     if (duplicateIndex != NSNotFound) {
+        // Re-copying a pinned entry keeps it pinned.
+        wasPinned = self.mutableEntries[duplicateIndex].pinned;
         [self.mutableEntries removeObjectAtIndex:duplicateIndex];
     }
-    [self.mutableEntries insertObject:[[JTClipboardEntry alloc] initWithText:storedText date:[NSDate date]] atIndex:0];
-    while (self.mutableEntries.count > JTMaximumEntries) {
-        [self.mutableEntries removeLastObject];
-    }
+    [self.mutableEntries insertObject:[[JTClipboardEntry alloc] initWithText:storedText date:[NSDate date] pinned:wasPinned] atIndex:0];
+    [self sortEntries];
+    [self trimToLimit];
     JTLog(truncated ? @"record event len=%lu truncated=1" : @"record event len=%lu truncated=0", (unsigned long)text.length);
     [self save];
 }
@@ -146,16 +191,34 @@ static NSString * const JTTruncationMarker = @"\n…(已截断)";
     [self save];
 }
 
+- (BOOL)togglePinnedAtIndex:(NSUInteger)index {
+    if (index >= self.mutableEntries.count) {
+        return NO;
+    }
+    JTClipboardEntry *entry = self.mutableEntries[index];
+    entry.pinned = !entry.pinned;
+    [self sortEntries];
+    JTLog(@"pin event pinned=%d", entry.pinned ? 1 : 0);
+    [self save];
+    return entry.pinned;
+}
+
 - (void)clear {
-    [self.mutableEntries removeAllObjects];
-    JTLog(@"clear event");
+    NSMutableArray<JTClipboardEntry *> *kept = [NSMutableArray array];
+    for (JTClipboardEntry *entry in self.mutableEntries) {
+        if (entry.pinned) {
+            [kept addObject:entry];
+        }
+    }
+    self.mutableEntries = kept;
+    JTLog(@"clear event kept-pinned=%lu", (unsigned long)kept.count);
     [self save];
 }
 
 - (void)save {
     NSMutableArray *array = [NSMutableArray arrayWithCapacity:self.mutableEntries.count];
     for (JTClipboardEntry *entry in self.mutableEntries) {
-        [array addObject:@{ @"text": entry.text, @"ts": @([entry.date timeIntervalSince1970]) }];
+        [array addObject:@{ @"text": entry.text, @"ts": @([entry.date timeIntervalSince1970]), @"pin": @(entry.pinned) }];
     }
     NSError *error = nil;
     NSData *data = [NSJSONSerialization dataWithJSONObject:array options:0 error:&error];

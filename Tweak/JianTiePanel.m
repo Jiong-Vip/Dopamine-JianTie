@@ -203,7 +203,7 @@
     self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.14];
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
-    self.tableView.rowHeight = 66.0;
+    self.tableView.rowHeight = 46.0;
     self.tableView.tableFooterView = [UIView new];
     [self.sheet addSubview:self.tableView];
 
@@ -212,6 +212,7 @@
     self.emptyLabel.textColor = [UIColor colorWithWhite:0.75 alpha:1.0];
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.numberOfLines = 0;
+    self.emptyLabel.hidden = YES;
     self.tableView.backgroundView = self.emptyLabel;
 
     self.suppressSelectionRow = -1;
@@ -219,6 +220,16 @@
         [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(entryLongPressed:)];
     longPress.minimumPressDuration = 0.5;
     [self.tableView addGestureRecognizer:longPress];
+
+    // First show: reloadData may have run before the view loaded
+    // (messages to nil subviews), leaving the empty label visible
+    // over existing records. Refresh now that subviews exist.
+    [self reloadData];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self reloadData];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -237,9 +248,12 @@
 
 - (void)reloadData {
     NSUInteger count = JTClipboardStore.sharedStore.entries.count;
-    self.titleLabel.text = [NSString stringWithFormat:@"简贴  ·  %lu", (unsigned long)count];
+    NSUInteger pinned = JTClipboardStore.sharedStore.pinnedCount;
+    self.titleLabel.text = pinned > 0
+        ? [NSString stringWithFormat:@"简贴  ·  %lu（固定 %lu）", (unsigned long)count, (unsigned long)pinned]
+        : [NSString stringWithFormat:@"简贴  ·  %lu", (unsigned long)count];
     self.emptyLabel.hidden = count != 0;
-    self.clearButton.enabled = count != 0;
+    self.clearButton.enabled = count > pinned;
     [self.tableView reloadData];
 }
 
@@ -253,7 +267,7 @@
 
 - (void)clearTapped:(id)sender {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"清空历史？"
-                                                                   message:@"所有简贴记录都会删除。"
+                                                                   message:@"未固定的记录都会删除，固定记录保留。"
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"清空" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
@@ -285,34 +299,74 @@
     static NSString *identifier = @"JianTieEntryCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:identifier];
     if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:identifier];
+        // Value1: content left, time right, same compact line.
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:identifier];
         cell.backgroundColor = UIColor.clearColor;
         cell.textLabel.textColor = UIColor.whiteColor;
-        cell.textLabel.font = [UIFont systemFontOfSize:16.0];
-        cell.textLabel.numberOfLines = 2;
-        cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+        cell.textLabel.font = [UIFont systemFontOfSize:15.0];
+        cell.textLabel.numberOfLines = 1;
+        cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+        cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
         cell.detailTextLabel.font = [UIFont systemFontOfSize:11.0];
+        cell.imageView.tintColor = UIColor.systemOrangeColor;
     }
     JTClipboardEntry *entry = JTClipboardStore.sharedStore.entries[indexPath.row];
-    NSArray<NSString *> *lines = [entry.text componentsSeparatedByString:@"\n"];
-    NSUInteger lineCount = MIN(lines.count, 2U);
-    cell.textLabel.text = [[lines subarrayWithRange:NSMakeRange(0, lineCount)] componentsJoinedByString:@"\n"];
-    cell.detailTextLabel.text = [self relativeTime:entry.date];
+    cell.textLabel.text = [entry.text stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
+    cell.detailTextLabel.text = [self shortTime:entry.date];
+    cell.imageView.image = entry.pinned
+        ? [UIImage systemImageNamed:@"pin.fill"]
+        : nil;
     return cell;
 }
 
-- (NSString *)relativeTime:(NSDate *)date {
-    NSTimeInterval seconds = -date.timeIntervalSinceNow;
-    if (seconds < 60.0) {
-        return @"刚刚";
+- (NSString *)shortTime:(NSDate *)date {
+    static NSDateFormatter *timeFormatter;
+    static NSDateFormatter *dayFormatter;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        timeFormatter = [NSDateFormatter new];
+        timeFormatter.dateFormat = @"HH:mm";
+        dayFormatter = [NSDateFormatter new];
+        dayFormatter.dateFormat = @"MM-dd";
+    });
+    return [NSCalendar.currentCalendar isDateInToday:date]
+        ? [timeFormatter stringFromDate:date]
+        : [dayFormatter stringFromDate:date];
+}
+
+// Swipe left: pin/unpin + delete. Pinned entries survive clear-all.
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView
+    trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSArray<JTClipboardEntry *> *entries = JTClipboardStore.sharedStore.entries;
+    if (indexPath.row >= (NSInteger)entries.count) {
+        return nil;
     }
-    if (seconds < 3600.0) {
-        return [NSString stringWithFormat:@"%lu 分钟前", (unsigned long)(seconds / 60.0)];
-    }
-    if (seconds < 86400.0) {
-        return [NSString stringWithFormat:@"%lu 小时前", (unsigned long)(seconds / 3600.0)];
-    }
-    return [NSString stringWithFormat:@"%lu 天前", (unsigned long)(seconds / 86400.0)];
+    BOOL pinned = entries[indexPath.row].pinned;
+    __weak typeof(self) weakSelf = self;
+    UIContextualAction *pinAction = [UIContextualAction
+        contextualActionWithStyle:UIContextualActionStyleNormal
+        title:pinned ? @"取消固定" : @"固定"
+        handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+            (void)action; (void)sourceView;
+            [JTClipboardStore.sharedStore togglePinnedAtIndex:(NSUInteger)indexPath.row];
+            [weakSelf reloadData];
+            completion(YES);
+        }];
+    pinAction.backgroundColor = UIColor.systemOrangeColor;
+    pinAction.image = [UIImage systemImageNamed:pinned ? @"pin.slash.fill" : @"pin.fill"];
+    UIContextualAction *deleteAction = [UIContextualAction
+        contextualActionWithStyle:UIContextualActionStyleDestructive
+        title:@"删除"
+        handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+            (void)action; (void)sourceView;
+            [JTClipboardStore.sharedStore removeEntryAtIndex:(NSUInteger)indexPath.row];
+            [weakSelf reloadData];
+            completion(YES);
+        }];
+    UISwipeActionsConfiguration *config =
+        [UISwipeActionsConfiguration configurationWithActions:@[deleteAction, pinAction]];
+    config.performsFirstActionWithFullSwipe = NO;
+    return config;
 }
 
 - (void)copyEntryAtIndex:(NSUInteger)index autoPaste:(BOOL)autoPaste {
@@ -366,13 +420,6 @@
     self.suppressSelectionRow = indexPath.row;
     self.suppressSelectionUntil = [NSDate dateWithTimeIntervalSinceNow:1.0];
     [self copyEntryAtIndex:(NSUInteger)indexPath.row autoPaste:NO];
-}
-
-- (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (editingStyle == UITableViewCellEditingStyleDelete) {
-        [JTClipboardStore.sharedStore removeEntryAtIndex:indexPath.row];
-        [self reloadData];
-    }
 }
 
 @end
