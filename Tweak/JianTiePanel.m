@@ -175,7 +175,9 @@
 
     self.titleLabel = [UILabel new];
     self.titleLabel.textColor = UIColor.whiteColor;
-    self.titleLabel.font = [UIFont boldSystemFontOfSize:20.0];
+    self.titleLabel.font = [UIFont boldSystemFontOfSize:18.0];
+    self.titleLabel.adjustsFontSizeToFitWidth = YES;
+    self.titleLabel.minimumScaleFactor = 0.75;
     [self.sheet addSubview:self.titleLabel];
 
     self.closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -231,7 +233,7 @@
     CGFloat sheetHeight = MAX(300.0, height * 0.55);
     self.outsideControl.frame = self.view.bounds;
     self.sheet.frame = CGRectMake(0.0, height - sheetHeight, width, sheetHeight);
-    self.titleLabel.frame = CGRectMake(18.0, 12.0, width - 220.0, 34.0);
+    self.titleLabel.frame = CGRectMake(18.0, 12.0, width - 155.0, 34.0);
     self.closeButton.frame = CGRectMake(width - 68.0, 8.0, 60.0, 40.0);
     self.clearButton.frame = CGRectMake(width - 132.0, 8.0, 60.0, 40.0);
     self.tableView.frame = CGRectMake(0.0, 52.0, width, sheetHeight - 52.0);
@@ -240,7 +242,7 @@
 - (void)reloadData {
     NSUInteger count = JTClipboardStore.sharedStore.entries.count;
     NSUInteger pinned = JTClipboardStore.sharedStore.pinnedCount;
-    self.titleLabel.text = @"粘贴板 V 0.2.3 By Jiong";
+    self.titleLabel.text = @"粘贴板 V 0.2.4 By Jiong";
     self.emptyLabel.hidden = count != 0;
     self.clearButton.enabled = count > pinned;
     [self.tableView reloadData];
