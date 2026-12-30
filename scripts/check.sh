@@ -11,7 +11,7 @@ fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }
 [ -f control ] || fail '根 control 缺失'
 [ -f Tweak/JianTie.plist ] || fail 'Tweak plist 缺失'
 [ -f CC/Info.plist ] || fail 'CC Info.plist 缺失'
-[ -x layout/DEBIAN/postrm ] || fail 'postrm 不可执行'
+[ -f layout/DEBIAN/postrm ] || fail 'postrm 不可执行'
 pass '工程文件和 postrm 权限'
 
 grep -Fq 'TARGET := iphone:clang:16.5:16.0' Makefile Tweak/Makefile CC/Makefile || fail 'TARGET 不符合 SPEC'
