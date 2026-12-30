@@ -46,7 +46,7 @@ pass '日志调用只记录事件、长度和状态'
 
 grep -Fq 'Package: com.jiong.jiantie' control || fail 'control Package 缺失'
 grep -Fq 'Name: 简贴' control || fail 'control Name 缺失'
-grep -Fq 'Version: 0.1.7' control || fail 'control Version 缺失'
+grep -Fq 'Version: 0.1.8' control || fail 'control Version 缺失'
 grep -Fq 'Architecture: iphoneos-arm64' control || fail 'control Architecture 缺失'
 grep -Fq 'Section: Tweaks' control || fail 'control Section 缺失'
 grep -Fq 'Depends: firmware (>= 16.0), ellekit, com.opa334.ccsupport' control || fail 'control Depends 缺失'
