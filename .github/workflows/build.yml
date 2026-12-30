@@ -1,6 +1,11 @@
 name: Build JianTie
 on:
   push:
+    paths-ignore:
+      - 'README.md'
+      - 'README.en.md'
+      - 'LICENSE'
+      - 'SPEC.md'
   workflow_dispatch:
 
 permissions:
