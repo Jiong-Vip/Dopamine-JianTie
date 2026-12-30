@@ -1,0 +1,32 @@
+name: Build JianTie
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install ldid (prebuilt)
+        run: |
+          mkdir -p tools
+          curl -fsSL -o tools/ldid \
+            https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64
+          chmod +x tools/ldid
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+          tools/ldid -V || true
+      - name: Build rootless package
+        run: bash scripts/build.sh
+      - name: Upload deb
+        uses: actions/upload-artifact@v4
+        with:
+          name: JianTie-iphoneos-arm64
+          path: dist/*.deb
+          if-no-files-found: error
