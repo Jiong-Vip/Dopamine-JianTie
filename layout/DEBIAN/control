@@ -1,0 +1,10 @@
+Package: com.jiong.jiantie
+Name: 简贴
+Version: 0.1.4
+Architecture: iphoneos-arm64
+Section: Tweaks
+Priority: optional
+Maintainer: Jiong
+Author: Jiong
+Description: 极简剪贴板历史记录与快速取回面板
+Depends: firmware (>= 16.0), ellekit, com.opa334.ccsupport
