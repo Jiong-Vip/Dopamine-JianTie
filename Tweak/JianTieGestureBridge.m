@@ -27,6 +27,8 @@
 @property(nonatomic, assign) BOOL installing;
 @property(nonatomic, weak) id capturedManager;
 @property(nonatomic, strong) id capturedIdentity;
+@property(nonatomic, assign) BOOL keyboardNotificationVisible;
+@property(nonatomic, strong) NSDate *lastKeyboardStateLog;
 - (void)captureManager:(id)manager identity:(id)identity source:(NSString *)source;
 - (void)tryInstallWithSource:(NSString *)source;
 - (void)tryFallbackInstall;
@@ -213,6 +215,15 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
 - (void)startWithTrigger:(JTGestureTrigger)trigger {
     self.trigger = trigger;
     [self installCaptureHooks];
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(keyboardWillShow:)
+                   name:UIKeyboardWillShowNotification object:nil];
+    [center addObserver:self selector:@selector(keyboardDidShow:)
+                   name:UIKeyboardDidShowNotification object:nil];
+    [center addObserver:self selector:@selector(keyboardWillHide:)
+                   name:UIKeyboardWillHideNotification object:nil];
+    [center addObserver:self selector:@selector(keyboardDidHide:)
+                   name:UIKeyboardDidHideNotification object:nil];
     for (NSNumber *delay in @[@3, @8, @15, @30]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
@@ -227,9 +238,34 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
     }
 }
 
-// The hosted keyboard window sits on-screen only while the keyboard
-// is up; when hidden it is parked below the screen edge.
+- (void)keyboardWillShow:(NSNotification *)note {
+    self.keyboardNotificationVisible = YES;
+    JTLog(@"keyboard notification show");
+}
+
+- (void)keyboardDidShow:(NSNotification *)note {
+    self.keyboardNotificationVisible = YES;
+}
+
+- (void)keyboardWillHide:(NSNotification *)note {
+    self.keyboardNotificationVisible = NO;
+    JTLog(@"keyboard notification hide");
+}
+
+- (void)keyboardDidHide:(NSNotification *)note {
+    self.keyboardNotificationVisible = NO;
+}
+
+// V0.2.1 device log: recognizer registered and receiving touches,
+// every swipe met the motion conditions, but the window-frame
+// heuristic always reported kb=0 with the keyboard up. Detection is
+// now notification flag OR window heuristic, the window state is
+// logged (throttled) for diagnosis, and a strict fast swipe from
+// deep in the keyboard zone fires even if detection still misses.
 - (BOOL)keyboardVisible {
+    if (self.keyboardNotificationVisible) {
+        return YES;
+    }
     CGFloat screenHeight = UIScreen.mainScreen.bounds.size.height;
     for (UIWindow *window in UIApplication.sharedApplication.windows) {
         NSString *className = NSStringFromClass(window.class);
@@ -247,6 +283,26 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
     return NO;
 }
 
+- (void)logKeyboardWindowStates {
+    if (self.lastKeyboardStateLog &&
+        -self.lastKeyboardStateLog.timeIntervalSinceNow < 2.0) {
+        return;
+    }
+    self.lastKeyboardStateLog = [NSDate date];
+    for (UIWindow *window in UIApplication.sharedApplication.windows) {
+        NSString *className = NSStringFromClass(window.class);
+        if (![className containsString:@"Keyboard"] &&
+            ![className containsString:@"TextEffects"]) {
+            continue;
+        }
+        CGRect frame = window.frame;
+        JTLog(@"kb window class=%s hidden=%d alpha=%.2f y=%.0f h=%.0f subviews=%lu",
+              className.UTF8String, window.hidden ? 1 : 0, window.alpha,
+              frame.origin.y, frame.size.height,
+              (unsigned long)window.subviews.count);
+    }
+}
+
 - (void)handlePan:(UIPanGestureRecognizer *)recognizer {
     CGFloat height = UIScreen.mainScreen.bounds.size.height;
     if (recognizer.state == UIGestureRecognizerStateBegan) {
@@ -258,6 +314,7 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
         if (self.startPoint.y > height * 0.55) {
             JTLog(@"gesture began y=%.0f kb=%d", self.startPoint.y,
                   self.keyboardVisibleAtStart ? 1 : 0);
+            [self logKeyboardWindowStates];
         }
         return;
     }
@@ -275,7 +332,11 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
     if (!inKeyboardZone || !swipeUp) {
         return;
     }
-    if (!self.keyboardVisibleAtStart) {
+    // Strict swipe deep in the keyboard zone fires even when keyboard
+    // detection misses (V0.2.1 kb=0 failure mode).
+    BOOL strictSwipe = self.startPoint.y > height * 0.64 &&
+                       deltaY < -90.0 && fabs(deltaX) < 35.0 && duration < 0.45;
+    if (!self.keyboardVisibleAtStart && !strictSwipe) {
         if (!self.loggedIgnore) {
             self.loggedIgnore = YES;
             JTLog(@"gesture ignored no-keyboard");

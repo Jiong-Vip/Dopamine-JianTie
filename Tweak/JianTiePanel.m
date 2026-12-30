@@ -13,7 +13,6 @@
 @property(nonatomic, strong) UITableView *tableView;
 @property(nonatomic, strong) UIButton *clearButton;
 @property(nonatomic, strong) UIButton *closeButton;
-@property(nonatomic, strong) UIButton *logButton;
 @property(nonatomic, assign) NSInteger suppressSelectionRow;
 @property(nonatomic, strong) NSDate *suppressSelectionUntil;
 - (void)copyEntryAtIndex:(NSUInteger)index autoPaste:(BOOL)autoPaste;
@@ -191,13 +190,6 @@
     [self.clearButton addTarget:self action:@selector(clearTapped:) forControlEvents:UIControlEventTouchUpInside];
     [self.sheet addSubview:self.clearButton];
 
-    self.logButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.logButton setTitle:@"复制日志" forState:UIControlStateNormal];
-    self.logButton.titleLabel.font = [UIFont systemFontOfSize:12.0];
-    self.logButton.tintColor = [UIColor colorWithWhite:0.70 alpha:1.0];
-    [self.logButton addTarget:self action:@selector(logTapped:) forControlEvents:UIControlEventTouchUpInside];
-    [self.sheet addSubview:self.logButton];
-
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
     self.tableView.backgroundColor = UIColor.clearColor;
     self.tableView.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.14];
@@ -242,16 +234,13 @@
     self.titleLabel.frame = CGRectMake(18.0, 12.0, width - 220.0, 34.0);
     self.closeButton.frame = CGRectMake(width - 68.0, 8.0, 60.0, 40.0);
     self.clearButton.frame = CGRectMake(width - 132.0, 8.0, 60.0, 40.0);
-    self.logButton.frame = CGRectMake(18.0, 47.0, 75.0, 24.0);
-    self.tableView.frame = CGRectMake(0.0, 74.0, width, sheetHeight - 74.0);
+    self.tableView.frame = CGRectMake(0.0, 52.0, width, sheetHeight - 52.0);
 }
 
 - (void)reloadData {
     NSUInteger count = JTClipboardStore.sharedStore.entries.count;
     NSUInteger pinned = JTClipboardStore.sharedStore.pinnedCount;
-    self.titleLabel.text = pinned > 0
-        ? [NSString stringWithFormat:@"简贴  ·  %lu（固定 %lu）", (unsigned long)count, (unsigned long)pinned]
-        : [NSString stringWithFormat:@"简贴  ·  %lu", (unsigned long)count];
+    self.titleLabel.text = [NSString stringWithFormat:@"简贴 · %lu  V0.2.2", (unsigned long)count];
     self.emptyLabel.hidden = count != 0;
     self.clearButton.enabled = count > pinned;
     [self.tableView reloadData];
@@ -278,19 +267,6 @@
     [self presentViewController:alert animated:YES completion:nil];
 }
 
-- (void)logTapped:(id)sender {
-    NSString *path = [JTDataDirectory() stringByAppendingPathComponent:@"debug.log"];
-    NSString *logText = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:NULL];
-    if (logText.length > 0) {
-        UIPasteboard.generalPasteboard.string = logText;
-        JTNoteSelfPasteboardWrite(UIPasteboard.generalPasteboard.changeCount);
-        JTLog(@"diagnostic log copied len=%lu", (unsigned long)logText.length);
-        [self.owner close];
-    } else {
-        JTLog(@"diagnostic log copy skipped empty");
-    }
-}
-
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     return JTClipboardStore.sharedStore.entries.count;
 }
@@ -299,39 +275,20 @@
     static NSString *identifier = @"JianTieEntryCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:identifier];
     if (!cell) {
-        // Value1: content left, time right, same compact line.
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:identifier];
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
         cell.backgroundColor = UIColor.clearColor;
         cell.textLabel.textColor = UIColor.whiteColor;
         cell.textLabel.font = [UIFont systemFontOfSize:15.0];
         cell.textLabel.numberOfLines = 1;
         cell.textLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-        cell.detailTextLabel.textColor = [UIColor colorWithWhite:0.55 alpha:1.0];
-        cell.detailTextLabel.font = [UIFont systemFontOfSize:11.0];
         cell.imageView.tintColor = UIColor.systemOrangeColor;
     }
     JTClipboardEntry *entry = JTClipboardStore.sharedStore.entries[indexPath.row];
     cell.textLabel.text = [entry.text stringByReplacingOccurrencesOfString:@"\n" withString:@" "];
-    cell.detailTextLabel.text = [self shortTime:entry.date];
     cell.imageView.image = entry.pinned
         ? [UIImage systemImageNamed:@"pin.fill"]
         : nil;
     return cell;
-}
-
-- (NSString *)shortTime:(NSDate *)date {
-    static NSDateFormatter *timeFormatter;
-    static NSDateFormatter *dayFormatter;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        timeFormatter = [NSDateFormatter new];
-        timeFormatter.dateFormat = @"HH:mm";
-        dayFormatter = [NSDateFormatter new];
-        dayFormatter.dateFormat = @"MM-dd";
-    });
-    return [NSCalendar.currentCalendar isDateInToday:date]
-        ? [timeFormatter stringFromDate:date]
-        : [dayFormatter stringFromDate:date];
 }
 
 // Swipe left: pin/unpin + delete. Pinned entries survive clear-all.
