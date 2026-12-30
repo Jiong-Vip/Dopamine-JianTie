@@ -33,6 +33,11 @@
 
 通过 Sileo 卸载，`/var/mobile/Library/JianTie` 会被一并删除。
 
+## 联系方式
+
+问题与反馈可通过 Telegram 双向机器人联系：[@Drzo_Talk_Bot](https://t.me/Drzo_Talk_Bot)
+（消息会转发给我本人；请勿发送密码、Token 等敏感信息。回复不保证时效。）
+
 ## 免责声明
 
 本项目与 Apple Inc. 无任何关联。iPhone、iOS 等商标归 Apple Inc. 所有。
