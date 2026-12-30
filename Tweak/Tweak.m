@@ -12,7 +12,7 @@
 static NSString * const JTDarwinToggleName = @"com.jiong.jiantie.toggle";
 
 @interface JianTieApplication : NSObject
-@property(nonatomic, strong) NSTimer *timer;
+@property(nonatomic, strong) dispatch_source_t pollSource;
 @property(nonatomic, assign) NSInteger lastChangeCount;
 - (void)start;
 @end
@@ -33,11 +33,14 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
         JTLog(@"JianTie startup");
         self.lastChangeCount = UIPasteboard.generalPasteboard.changeCount;
         [[JTClipboardStore sharedStore] entries];
-        self.timer = [NSTimer scheduledTimerWithTimeInterval:0.7
-                                                      target:self
-                                                    selector:@selector(checkPasteboard:)
-                                                    userInfo:nil
-                                                     repeats:YES];
+        dispatch_queue_t queue = dispatch_queue_create("com.jiong.jiantie.clipboard", DISPATCH_QUEUE_SERIAL);
+        dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, queue);
+        dispatch_source_set_timer(source, dispatch_time(DISPATCH_TIME_NOW, 0), 700 * NSEC_PER_MSEC, 100 * NSEC_PER_MSEC);
+        dispatch_source_set_event_handler(source, ^{
+            [self checkPasteboard:nil];
+        });
+        dispatch_resume(source);
+        self.pollSource = source;
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(),
                                         (__bridge const void *)self,
                                         JTDarwinToggleCallback,
@@ -62,7 +65,9 @@ static void JTDarwinToggleCallback(CFNotificationCenterRef center, void *observe
         return;
     }
     self.lastChangeCount = changeCount;
+    JTLog(@"clipboard change=%ld reading", (long)changeCount);
     NSString *string = pasteboard.string;
+    JTLog(@"clipboard read done len=%lu", (unsigned long)string.length);
     if (string.length == 0 || [string stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length == 0) {
         JTLog(@"clipboard skip empty change=%ld", (long)changeCount);
         return;
