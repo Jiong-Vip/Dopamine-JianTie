@@ -1,0 +1,6 @@
+#!/bin/sh
+mkdir -p /var/mobile/Library/JianTie
+echo "installed $(date)" >> /var/mobile/Library/JianTie/install.marker
+chown -R mobile:mobile /var/mobile/Library/JianTie 2>/dev/null || true
+chmod 700 /var/mobile/Library/JianTie
+exit 0
