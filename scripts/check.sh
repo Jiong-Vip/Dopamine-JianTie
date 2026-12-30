@@ -46,7 +46,7 @@ pass '日志调用只记录事件、长度和状态'
 
 grep -Fq 'Package: com.jiong.jiantie' control || fail 'control Package 缺失'
 grep -Fq 'Name: 简贴' control || fail 'control Name 缺失'
-grep -Fq 'Version: 0.2.4' control || fail 'control Version 缺失'
+grep -Fq 'Version: 0.2.5' control || fail 'control Version 缺失'
 grep -Fq 'JianTiePasteHook.m' scripts/build.sh || fail 'build.sh 未包含 JianTiePasteHook.m'
 grep -Fq 'JianTiePasteHook.m' Tweak/Makefile || fail 'Tweak Makefile 未包含 JianTiePasteHook.m'
 grep -Fq 'Architecture: iphoneos-arm64' control || fail 'control Architecture 缺失'

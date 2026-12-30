@@ -175,7 +175,7 @@
 
     self.titleLabel = [UILabel new];
     self.titleLabel.textColor = UIColor.whiteColor;
-    self.titleLabel.font = [UIFont boldSystemFontOfSize:18.0];
+    self.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
     self.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.titleLabel.minimumScaleFactor = 0.75;
     [self.sheet addSubview:self.titleLabel];
@@ -242,7 +242,7 @@
 - (void)reloadData {
     NSUInteger count = JTClipboardStore.sharedStore.entries.count;
     NSUInteger pinned = JTClipboardStore.sharedStore.pinnedCount;
-    self.titleLabel.text = @"粘贴板 V 0.2.4 By Jiong";
+    self.titleLabel.text = @"粘贴板 V 0.2.5 By Jiong";
     self.emptyLabel.hidden = count != 0;
     self.clearButton.enabled = count > pinned;
     [self.tableView reloadData];
