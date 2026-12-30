@@ -332,11 +332,12 @@ static void JTAddGestureWithType(id self, SEL _cmd, id recognizer, unsigned long
     if (!inKeyboardZone || !swipeUp) {
         return;
     }
-    // Strict swipe deep in the keyboard zone fires even when keyboard
-    // detection misses (V0.2.1 kb=0 failure mode).
-    BOOL strictSwipe = self.startPoint.y > height * 0.64 &&
-                       deltaY < -90.0 && fabs(deltaX) < 35.0 && duration < 0.45;
-    if (!self.keyboardVisibleAtStart && !strictSwipe) {
+    // V0.2.2 device log: UIKeyboard notifications in SpringBoard are
+    // accurate (kb=1 exactly while the keyboard is up), while the
+    // hosted keyboard window reports hidden=1 always. The strict-
+    // swipe fallback from V0.2.2 caused false triggers with no
+    // keyboard, so the gate is keyboard-visible only now.
+    if (!self.keyboardVisibleAtStart) {
         if (!self.loggedIgnore) {
             self.loggedIgnore = YES;
             JTLog(@"gesture ignored no-keyboard");

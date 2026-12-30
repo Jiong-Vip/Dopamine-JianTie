@@ -240,7 +240,7 @@
 - (void)reloadData {
     NSUInteger count = JTClipboardStore.sharedStore.entries.count;
     NSUInteger pinned = JTClipboardStore.sharedStore.pinnedCount;
-    self.titleLabel.text = [NSString stringWithFormat:@"简贴 · %lu  V0.2.2", (unsigned long)count];
+    self.titleLabel.text = @"粘贴板 V 0.2.3 By Jiong";
     self.emptyLabel.hidden = count != 0;
     self.clearButton.enabled = count > pinned;
     [self.tableView reloadData];
