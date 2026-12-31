@@ -5,7 +5,7 @@
 A minimal clipboard-history tweak for Dopamine rootless jailbreaks, targeting iOS 16.0+ (iphoneos-arm64).
 Text and links only, latest 50 entries, deduplicated to the top. No network, no sync, no images.
 
-## Features (V0.2.8)
+## Features (V0.2.9)
 
 - **Two entry points**: a Control Center module, or a quick swipe up on the keyboard area while the keyboard is visible. Both open the same panel.
 - **Tap to auto-type**: tapping an entry copies it and simulates Cmd+V into the focused text field; long-press copies only.
