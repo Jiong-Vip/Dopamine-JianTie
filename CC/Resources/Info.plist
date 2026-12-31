@@ -2,47 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleName</key>
-	<string>简贴</string>
-	<key>CFBundleDisplayName</key>
-	<string>简贴</string>
-	<key>CFBundleExecutable</key>
-	<string>JianTieCC</string>
-	<key>CFBundleIdentifier</key>
-	<string>com.jiong.jiantie.cc</string>
-	<key>CFBundleDevelopmentRegion</key>
-	<string>English</string>
-	<key>CFBundleInfoDictionaryVersion</key>
-	<string>6.0</string>
-	<key>CFBundlePackageType</key>
-	<string>BNDL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>0.2.7</string>
-	<key>CFBundleVersion</key>
-	<string>0.2.7</string>
-	<key>MinimumOSVersion</key>
-	<string>14.0</string>
-	<key>UIDeviceFamily</key>
-	<array>
-		<integer>1</integer>
-	</array>
-	<key>NSPrincipalClass</key>
-	<string>JianTieCCModule</string>
-	<key>CFBundleSupportedPlatforms</key>
-	<array>
-		<string>iPhoneOS</string>
-	</array>
 	<key>CCSGetModuleSizeAtRuntime</key>
 	<false/>
 	<key>CCSModuleSize</key>
 	<dict>
-		<key>Portrait</key>
-		<dict>
-			<key>Height</key>
-			<integer>1</integer>
-			<key>Width</key>
-			<integer>1</integer>
-		</dict>
 		<key>Landscape</key>
 		<dict>
 			<key>Height</key>
@@ -50,6 +13,55 @@
 			<key>Width</key>
 			<integer>1</integer>
 		</dict>
+		<key>Portrait</key>
+		<dict>
+			<key>Height</key>
+			<integer>1</integer>
+			<key>Width</key>
+			<integer>1</integer>
+		</dict>
 	</dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>English</string>
+	<key>CFBundleDisplayName</key>
+	<string>简贴</string>
+	<key>CFBundleExecutable</key>
+	<string>JianTieCC</string>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>icon</string>
+			</array>
+			<key>UIPrerenderedIcon</key>
+			<true/>
+		</dict>
+	</dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.jiong.jiantie.cc</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>简贴</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2.8</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>0.2.8</string>
+	<key>MinimumOSVersion</key>
+	<string>14.0</string>
+	<key>NSPrincipalClass</key>
+	<string>JianTieCCModule</string>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+	</array>
 </dict>
 </plist>
