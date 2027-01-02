@@ -1,4 +1,7 @@
 .theos/
 packages/
+dist/
+__pycache__/
 *.deb
 .DS_Store
+scripts/ci_push.py
