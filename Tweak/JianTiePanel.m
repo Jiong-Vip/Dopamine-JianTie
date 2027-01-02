@@ -178,7 +178,7 @@
     self.titleLabel.font = [UIFont boldSystemFontOfSize:15.0];
     self.titleLabel.adjustsFontSizeToFitWidth = YES;
     self.titleLabel.minimumScaleFactor = 0.75;
-    self.titleLabel.text = @"粘贴板 V 0.2.10 By Jiong";
+    self.titleLabel.text = @"粘贴板 V 0.2.11 By Jiong";
     [self.sheet addSubview:self.titleLabel];
 
     self.closeButton = [UIButton buttonWithType:UIButtonTypeSystem];
