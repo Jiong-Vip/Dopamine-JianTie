@@ -1,6 +1,6 @@
 Package: com.jiong.jiantie
 Name: 简贴
-Version: 0.2.9
+Version: 0.2.10
 Architecture: iphoneos-arm64
 Section: Tweaks
 Priority: optional
